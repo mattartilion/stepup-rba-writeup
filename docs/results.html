@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepUp results</title>
+<style>
+  :root {
+    --surface: #fcfcfb; --raised: #ffffff; --text: #0b0b0b; --muted: #52514e; --grid: #e4e3df;
+    --model: #2a78d6; --rule-1: #eb6834; --rule-2: #1baf7a; --track: #eeede9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface: #1a1a19; --raised: #232322; --text: #f0efec; --muted: #c3c2b7; --grid: #383835;
+      --model: #3987e5; --rule-1: #d95926; --rule-2: #199e70; --track: #2c2c2a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.1rem; margin: 0 0 4px; }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--muted); max-width: 70ch; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 24px 0 32px; }
+  .tile { background: var(--raised); border: 1px solid var(--grid); border-radius: 8px; padding: 16px; }
+  .tile b { display: block; font-size: 2.2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--muted); font-size: 0.9rem; }
+  .control { background: var(--raised); border: 1px solid var(--grid); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .control label { font-weight: 600; display: block; }
+  .control output { display: block; font-size: 1.4rem; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  input[type=range] { width: 100%; accent-color: var(--model); }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.8rem; }
+  .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 800px) { .panels { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--raised); border: 1px solid var(--grid); border-radius: 8px; padding: 16px; }
+  .row { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 3.6rem; gap: 8px; align-items: center; width: 100%;
+         padding: 6px 8px; margin: 2px 0; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit;
+         text-align: left; cursor: pointer; }
+  .row:hover { background: var(--track); }
+  .row[aria-pressed=true] { border-color: var(--text); }
+  .row:focus-visible { outline: 2px solid var(--model); outline-offset: 1px; }
+  .row .name { font-size: 0.9rem; overflow-wrap: anywhere; }
+  .row .track { background: var(--track); height: 12px; border-radius: 0 4px 4px 0; }
+  .row .bar { background: var(--model); height: 12px; border-radius: 0 4px 4px 0; min-width: 1px; }
+  .row .value { text-align: right; font-variant-numeric: tabular-nums; }
+  svg { width: 100%; height: auto; display: block; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 12px; }
+  .chart { position: relative; }
+  .tip { position: absolute; pointer-events: none; background: var(--raised); border: 1px solid var(--grid); border-radius: 6px;
+         padding: 6px 8px; font-size: 0.85rem; white-space: nowrap; display: none; transform: translate(-50%, -115%); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+  .about { margin-top: 12px; font-size: 0.92rem; }
+  .about ul { margin: 4px 0 0; padding-left: 1.2rem; color: var(--muted); }
+  details { margin-top: 24px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 600; }
+  footer { margin-top: 32px; color: var(--muted); font-size: 0.85rem; max-width: 80ch; }
+</style>
+</head>
+<body>
+<main>
+  <h1>What does risk-based authentication catch, and what does it cost?</h1>
+  <p class="lede">The Freeman et al. risk score, rebuilt from scratch and replayed over 31 million logins from a public dataset, then attacked seven ways. Every figure here is for victims who have signed in at least once before.</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="control">
+    <label for="friction">How many honest logins are you willing to challenge?</label>
+    <output id="friction-text" for="friction"></output>
+    <input id="friction" type="range" min="0" step="1">
+    <div class="scale"><span>0.1%</span><span>1%</span><span>10%</span><span>100%</span></div>
+  </div>
+
+  <div class="panels">
+    <section class="panel">
+      <h2>Attack logins the model challenges</h2>
+      <p class="muted">Per attacker, at the friction chosen above. Select a row to see its curve.</p>
+      <div id="rows"></div>
+    </section>
+    <section class="panel">
+      <h2 id="curve-title"></h2>
+      <p class="muted">Detection against friction. The rules sit at the one friction each of them has.</p>
+      <div class="chart"><svg id="curve" viewBox="0 0 520 330" role="img"></svg><div class="tip" id="tip"></div></div>
+      <div class="legend">
+        <span><i style="background:var(--model)"></i>Freeman model</span>
+        <span><i style="background:var(--rule-1);border-radius:50%"></i>"new country" rule</span>
+        <span><i style="background:var(--rule-2)"></i>"at least 3 of the 4" rule</span>
+      </div>
+      <div class="about" id="about"></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>The same numbers as a table</summary>
+    <div class="scroll"><table id="table"></table></div>
+  </details>
+
+  <footer>
+    <p>Dataset: Wiefling, Jørgensen, Thunem and Lo Iacono, "Pump Up Password Security! Evaluating and Enhancing Risk-Based Authentication on a Real-World Large-Scale Online Service", ACM TOPS 2022 (Zenodo record 6782156, CC BY 4.0). The data is synthesised and must not be used in production systems. The simulated attackers are choices of login features scored offline; nothing here acts on any system.</p>
+    <p>A risk score is an extra signal, not an authenticator. An attacker who holds the victim's session scores like the victim: that needs a phishing-resistant factor.</p>
+  </footer>
+</main>
+
+<script type="application/json" id="data">{"rates":[0.001,0.001122,0.001259,0.001412,0.001585,0.001778,0.001995,0.002239,0.002512,0.002818,0.003162,0.003548,0.003981,0.004467,0.005012,0.005623,0.00631,0.007079,0.007943,0.008912,0.01,0.01122,0.012589,0.014125,0.015849,0.017783,0.019953,0.022387,0.025119,0.028184,0.031623,0.035481,0.039811,0.044668,0.050119,0.056234,0.063096,0.070794,0.079433,0.089125,0.1,0.112202,0.125892,0.141254,0.158489,0.177828,0.199526,0.223872,0.251189,0.281838,0.316228,0.354813,0.398107,0.446684,0.501187,0.562341,0.630957,0.707946,0.794328,0.891251,1.0],"honest_logins":9236851,"attackers":[{"name":"naive","attacks":14935,"knows":"Nothing about the victim. Signs in from addresses and devices seen in attacks anywhere.","techniques":["T1110.004 Brute Force: Credential Stuffing","T1110.003 Brute Force: Password Spraying"],"model":[0.1323,0.1422,0.1511,0.1611,0.1736,0.1879,0.2064,0.2224,0.2374,0.2583,0.2791,0.296,0.3127,0.3209,0.3292,0.3378,0.3494,0.3616,0.373,0.3839,0.3979,0.4212,0.4432,0.4645,0.4924,0.5122,0.5329,0.5529,0.5697,0.59,0.611,0.6281,0.6426,0.6625,0.6808,0.6996,0.7261,0.7506,0.7713,0.7903,0.8137,0.8379,0.8601,0.8817,0.9034,0.9243,0.9466,0.963,0.9754,0.9833,0.9879,0.9911,0.9934,0.9952,0.9968,0.9979,0.9987,0.9992,0.9997,0.9999,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":14670,"total":14935},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":14875,"total":14935}]},{"name":"VPN (paper's pools)","attacks":14935,"knows":"The service's main country. Draws an address there from a shared pool, as the paper's simulation does.","techniques":["T1110.004 Brute Force: Credential Stuffing","T1090 Proxy (nearest fit for choosing an exit country)"],"model":[0.0638,0.0669,0.0703,0.0757,0.0822,0.0911,0.098,0.1053,0.1135,0.1253,0.1347,0.1456,0.1537,0.158,0.1634,0.1701,0.1778,0.186,0.1955,0.202,0.2127,0.2229,0.2353,0.2492,0.263,0.282,0.2999,0.3161,0.3379,0.3578,0.3829,0.4064,0.4284,0.4567,0.4812,0.5065,0.5383,0.5678,0.5949,0.6236,0.6542,0.6803,0.7038,0.7241,0.7572,0.787,0.8151,0.8474,0.8822,0.9108,0.9318,0.9524,0.9688,0.9779,0.9859,0.9904,0.994,0.9973,0.9992,0.9999,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":3750,"total":14935},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":9172,"total":14935}]},{"name":"targeted (paper's pools)","attacks":14935,"knows":"The main country, its common networks and common devices, drawn from shared pools as in the paper.","techniques":["T1078 Valid Accounts"],"model":[0.0613,0.0647,0.0683,0.0731,0.0779,0.0831,0.0886,0.0948,0.1017,0.1103,0.1168,0.1263,0.1362,0.1414,0.1457,0.1505,0.1557,0.1616,0.1675,0.1743,0.1837,0.195,0.2032,0.21,0.2226,0.237,0.2503,0.2655,0.3005,0.3205,0.346,0.3701,0.3918,0.421,0.4527,0.493,0.5235,0.5566,0.5845,0.6171,0.6505,0.6813,0.7125,0.7467,0.7788,0.8139,0.842,0.8722,0.9028,0.9265,0.946,0.9618,0.9734,0.982,0.9883,0.9927,0.9954,0.9978,0.9995,0.9998,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":3750,"total":14935},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":12025,"total":14935}]},{"name":"VPN (per victim)","attacks":14935,"knows":"This victim's own usual country, and signs in from an address there.","techniques":["T1110.004 Brute Force: Credential Stuffing","T1090 Proxy (nearest fit for choosing an exit country)"],"model":[0.008,0.0088,0.0093,0.0102,0.011,0.0122,0.0131,0.0141,0.0157,0.0182,0.0218,0.0246,0.0285,0.0311,0.0345,0.0386,0.0436,0.0481,0.0523,0.0574,0.0636,0.0733,0.0832,0.0946,0.1068,0.1185,0.1292,0.1426,0.1559,0.1729,0.1923,0.2115,0.2299,0.2502,0.2751,0.3032,0.3324,0.3572,0.3905,0.4287,0.4718,0.5115,0.5488,0.5833,0.623,0.6676,0.7128,0.7549,0.7997,0.838,0.8711,0.8994,0.9216,0.939,0.9536,0.9642,0.9742,0.9825,0.9906,0.9963,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":11,"total":14935},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":7086,"total":14935}]},{"name":"targeted (per victim)","attacks":14935,"knows":"This victim's own usual country, network and device, and imitates all three.","techniques":["T1078 Valid Accounts"],"model":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0003,0.0021,0.0056,0.0117,0.022,0.0518,0.1079,0.1749,0.2483,0.3413,0.4215,0.501,0.5869,0.6723,0.7599,0.8453,0.9245,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":747,"total":14935},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":11,"total":14935}]},{"name":"very targeted (real takeovers)","attacks":86,"knows":"Unknown: these are the dataset's labelled account takeovers, not a simulation.","techniques":["T1078 Valid Accounts"],"model":[0.0581,0.0581,0.0814,0.093,0.1395,0.1512,0.1512,0.1744,0.186,0.2093,0.2209,0.2209,0.2209,0.2209,0.2209,0.2209,0.2558,0.2558,0.2907,0.3023,0.3023,0.3023,0.3256,0.3372,0.3372,0.3488,0.3721,0.3837,0.407,0.407,0.407,0.407,0.4186,0.4302,0.4302,0.4302,0.4302,0.4651,0.5233,0.5581,0.593,0.593,0.6047,0.6512,0.686,0.7209,0.7558,0.7674,0.7791,0.8023,0.8023,0.8023,0.814,0.814,0.814,0.8372,0.8488,0.8721,0.907,0.9302,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":69,"total":86},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":70,"total":86}]},{"name":"session theft","attacks":14935,"knows":"Everything, because the victim signs in for them. The attack login is the victim's own.","techniques":["T1557 Adversary-in-the-Middle","T1539 Steal Web Session Cookie","T1550.004 Use Alternate Authentication Material: Web Session Cookie"],"model":[0.0011,0.0012,0.0015,0.0018,0.0018,0.0021,0.0022,0.0027,0.0031,0.0035,0.0044,0.0048,0.0054,0.0058,0.0068,0.008,0.0085,0.0096,0.0104,0.0121,0.0135,0.0159,0.0173,0.0202,0.0223,0.0242,0.0273,0.031,0.0338,0.0371,0.0416,0.046,0.0517,0.058,0.0647,0.0724,0.0814,0.0896,0.1004,0.1112,0.1243,0.1383,0.1518,0.1685,0.1862,0.2064,0.2294,0.2531,0.282,0.3113,0.3465,0.3867,0.4288,0.4757,0.5279,0.5869,0.652,0.7242,0.8088,0.9013,1.0],"rules":[{"name":"new country","rate":0.007196824978556004,"detected":121,"total":14935},{"name":"at least 3 of the 4","rate":0.05342134456861976,"detected":951,"total":14935}]}],"headline":[{"value":0.8023255813953488,"label":"of real takeovers caught by the one-line \"new country\" rule, challenging 0.72% of honest logins"},{"value":0.2558139534883721,"label":"of real takeovers caught by the Freeman model at that same friction"},{"value":0.797723468362906,"label":"of attackers inside the victim's country caught by the model, at a challenge every 4th login"},{"value":0.05001673920321393,"label":"of attackers imitating the victim's network and device caught, at that same cost"}]}</script>
+<script>
+(function () {
+  "use strict";
+  var data = JSON.parse(document.getElementById("data").textContent);
+  var rates = data.rates, attackers = data.attackers;
+  var NS = "http://www.w3.org/2000/svg";
+  var slider = document.getElementById("friction");
+  var selected = 5;  // the real takeovers
+  var W = 520, H = 330, LEFT = 44, RIGHT = 14, TOP = 12, BOTTOM = 40;
+  var MIN_RATE = 0.001;
+
+  function percent(share, digits) { return (100 * share).toFixed(digits === undefined ? 1 : digits) + "%"; }
+  function frictionWords(rate) {
+    var every = 1 / rate;
+    var text = percent(rate, rate < 0.1 ? 2 : 1) + " of honest logins challenged";
+    return text + (every >= 1.05 ? ": about one in " + (every >= 10 ? Math.round(every) : every.toFixed(1).replace(".0", "")) : ": every login");
+  }
+  function x(rate) { return LEFT + (W - LEFT - RIGHT) * (Math.log10(Math.max(rate, MIN_RATE)) + 3) / 3; }
+  function y(share) { return TOP + (H - TOP - BOTTOM) * (1 - share); }
+  function el(name, attributes, text) {
+    var node = document.createElementNS(NS, name);
+    for (var key in attributes) node.setAttribute(key, attributes[key]);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // Headline tiles
+  data.headline.forEach(function (item) {
+    var tile = document.createElement("div");
+    tile.className = "tile";
+    var value = document.createElement("b");
+    value.textContent = percent(item.value, 0);
+    var label = document.createElement("span");
+    label.textContent = item.label;
+    tile.append(value, label);
+    document.getElementById("tiles").append(tile);
+  });
+
+  // Rows: one per attacker
+  var rowsBox = document.getElementById("rows");
+  var rows = attackers.map(function (attacker, index) {
+    var row = document.createElement("button");
+    row.type = "button";
+    row.className = "row";
+    var name = document.createElement("span"); name.className = "name"; name.textContent = attacker.name;
+    var track = document.createElement("span"); track.className = "track";
+    var bar = document.createElement("span"); bar.className = "bar"; bar.style.display = "block";
+    track.append(bar);
+    var value = document.createElement("span"); value.className = "value";
+    row.append(name, track, value);
+    row.addEventListener("click", function () { selected = index; draw(); });
+    rowsBox.append(row);
+    return { row: row, bar: bar, value: value };
+  });
+
+  function drawCurve(attacker, at) {
+    var svg = document.getElementById("curve");
+    svg.replaceChildren();
+    svg.setAttribute("aria-label", "Detection against challenge rate for the " + attacker.name + " attacker");
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (share) {
+      svg.append(el("line", { x1: LEFT, x2: W - RIGHT, y1: y(share), y2: y(share), stroke: "var(--grid)" }));
+      svg.append(el("text", { x: LEFT - 8, y: y(share) + 4, "text-anchor": "end" }, percent(share, 0)));
+    });
+    [0.001, 0.01, 0.1, 1].forEach(function (rate) {
+      svg.append(el("text", { x: x(rate), y: H - BOTTOM + 18, "text-anchor": "middle" }, percent(rate, rate < 0.01 ? 1 : 0)));
+    });
+    svg.append(el("text", { x: (LEFT + W - RIGHT) / 2, y: H - 4, "text-anchor": "middle" }, "Honest logins challenged (log scale)"));
+    var path = attacker.model.map(function (share, i) { return (i ? "L" : "M") + x(rates[i]).toFixed(1) + " " + y(share).toFixed(1); }).join("");
+    svg.append(el("path", { d: path, fill: "none", stroke: "var(--model)", "stroke-width": 2, "stroke-linejoin": "round" }));
+    attacker.rules.forEach(function (rule, i) {
+      if (!rule.total) return;
+      var cx = x(rule.rate), cy = y(rule.detected / rule.total), colour = "var(--rule-" + (i + 1) + ")";
+      var ring = { fill: colour, stroke: "var(--raised)", "stroke-width": 2 };
+      if (i === 0) svg.append(el("circle", Object.assign({ cx: cx, cy: cy, r: 6 }, ring)));
+      else svg.append(el("rect", Object.assign({ x: cx - 5.5, y: cy - 5.5, width: 11, height: 11 }, ring)));
+    });
+    svg.append(el("line", { x1: x(rates[at]), x2: x(rates[at]), y1: TOP, y2: H - BOTTOM, stroke: "var(--muted)", "stroke-dasharray": "3 3" }));
+    svg.append(el("circle", { cx: x(rates[at]), cy: y(attacker.model[at]), r: 5, fill: "var(--model)", stroke: "var(--raised)", "stroke-width": 2 }));
+  }
+
+  function drawAbout(attacker) {
+    var about = document.getElementById("about");
+    about.replaceChildren();
+    var knows = document.createElement("p");
+    knows.textContent = "What this attacker knows: " + attacker.knows + " " + attacker.attacks.toLocaleString("en") + " attack logins scored.";
+    var list = document.createElement("ul");
+    attacker.rules.forEach(function (rule) {
+      var item = document.createElement("li");
+      item.textContent = "“" + rule.name + "” rule: " + (rule.total ? percent(rule.detected / rule.total) : "none") +
+        " challenged, at its fixed " + percent(rule.rate, 2) + " of honest logins";
+      list.append(item);
+    });
+    attacker.techniques.forEach(function (technique) {
+      var item = document.createElement("li");
+      item.textContent = "MITRE ATT&CK: " + technique;
+      list.append(item);
+    });
+    about.append(knows, list);
+  }
+
+  function draw() {
+    var at = Number(slider.value);
+    document.getElementById("friction-text").textContent = frictionWords(rates[at]);
+    attackers.forEach(function (attacker, index) {
+      rows[index].bar.style.width = (100 * attacker.model[at]).toFixed(1) + "%";
+      rows[index].value.textContent = percent(attacker.model[at]);
+      rows[index].row.setAttribute("aria-pressed", index === selected ? "true" : "false");
+    });
+    document.getElementById("curve-title").textContent = "Attacker: " + attackers[selected].name;
+    drawCurve(attackers[selected], at);
+    drawAbout(attackers[selected]);
+  }
+
+  // Hover on the curve: read off the nearest point without moving the slider
+  var svg = document.getElementById("curve"), tip = document.getElementById("tip");
+  svg.addEventListener("pointermove", function (event) {
+    var box = svg.getBoundingClientRect();
+    var px = (event.clientX - box.left) * W / box.width;
+    var nearest = 0;
+    rates.forEach(function (rate, i) { if (Math.abs(x(rate) - px) < Math.abs(x(rates[nearest]) - px)) nearest = i; });
+    var share = attackers[selected].model[nearest];
+    tip.textContent = percent(share) + " caught at " + percent(rates[nearest], rates[nearest] < 0.1 ? 2 : 1) + " challenged";
+    tip.style.left = (x(rates[nearest]) * box.width / W) + "px";
+    tip.style.top = (y(share) * box.height / H) + "px";
+    tip.style.display = "block";
+  });
+  svg.addEventListener("pointerleave", function () { tip.style.display = "none"; });
+
+  // Table view
+  var COLUMNS = [0.01, 0.05, 0.25, 0.5];
+  function nearestIndex(rate) {
+    var best = 0;
+    rates.forEach(function (value, i) { if (Math.abs(Math.log(value / rate)) < Math.abs(Math.log(rates[best] / rate))) best = i; });
+    return best;
+  }
+  var table = document.getElementById("table");
+  var head = table.insertRow();
+  ["Attacker", "Attack logins"].concat(COLUMNS.map(function (rate) { return "Model at " + percent(rates[nearestIndex(rate)], 1); }))
+    .concat(attackers[0].rules.map(function (rule) { return "“" + rule.name + "” rule (" + percent(rule.rate, 2) + ")"; }))
+    .forEach(function (text) { var cell = document.createElement("th"); cell.textContent = text; head.append(cell); });
+  attackers.forEach(function (attacker) {
+    var line = table.insertRow();
+    [attacker.name, attacker.attacks.toLocaleString("en")]
+      .concat(COLUMNS.map(function (rate) { return percent(attacker.model[nearestIndex(rate)]); }))
+      .concat(attacker.rules.map(function (rule) { return rule.total ? percent(rule.detected / rule.total) : "none"; }))
+      .forEach(function (text) { line.insertCell().textContent = text; });
+  });
+
+  slider.max = String(rates.length - 1);
+  slider.value = String(nearestIndex(0.05));
+  slider.addEventListener("input", draw);
+  draw();
+})();
+</script>
+</body>
+</html>
